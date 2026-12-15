@@ -1,0 +1,712 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Core Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string
+        && id.size() >= 5
+        && id.size() <= 128
+        && id.matches('^[^/\\s@]+@[^/\\s@]+\\.[^/\\s@]+$')
+        && id == id.lower();
+    }
+
+    // --- Role Helpers (Backed by Firestore, never client claims) ---
+    function isSuperAdmin() {
+      return isVerifiedUser() && userEmail() == 'mdrahat73184@gmail.com';
+    }
+
+    function hasStaffDoc() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/staffRoles/$(userEmail()));
+    }
+
+    function staffRoleData() {
+      return get(/databases/$(database)/documents/staffRoles/$(userEmail())).data;
+    }
+
+    function isAdmin() {
+      return isSuperAdmin()
+        || (hasStaffDoc() && staffRoleData().role in ['super_admin', 'admin']);
+    }
+
+    function isModerator() {
+      return hasStaffDoc() && staffRoleData().role == 'moderator';
+    }
+
+    function isTeamManager() {
+      return hasStaffDoc() && staffRoleData().role == 'team_manager';
+    }
+
+    function isStaff() {
+      return isSuperAdmin()
+        || (hasStaffDoc() && staffRoleData().role in ['super_admin', 'admin', 'moderator', 'team_manager']);
+    }
+
+    // --- Tournament-Scoped RBAC Helpers ---
+    function seasonExists(seasonId) {
+      return isValidId(seasonId)
+        && exists(/databases/$(database)/documents/seasons/$(seasonId));
+    }
+
+    function seasonData(seasonId) {
+      return get(/databases/$(database)/documents/seasons/$(seasonId)).data;
+    }
+
+    function isTournamentOwner(seasonId) {
+      return isVerifiedUser()
+        && seasonExists(seasonId)
+        && 'ownerUid' in seasonData(seasonId)
+        && seasonData(seasonId).ownerUid == request.auth.uid;
+    }
+
+    function hasSeasonStaffDoc(seasonId) {
+      return isVerifiedUser()
+        && isValidId(seasonId)
+        && exists(/databases/$(database)/documents/seasons/$(seasonId)/staff/$(userEmail()));
+    }
+
+    function seasonStaffData(seasonId) {
+      return get(/databases/$(database)/documents/seasons/$(seasonId)/staff/$(userEmail())).data;
+    }
+
+    function isSeasonAdmin(seasonId) {
+      return isAdmin()
+        || isTournamentOwner(seasonId)
+        || (hasSeasonStaffDoc(seasonId) && seasonStaffData(seasonId).role in ['super_admin', 'admin']);
+    }
+
+    function isSeasonScorer(seasonId) {
+      return isModerator()
+        || (hasSeasonStaffDoc(seasonId) && seasonStaffData(seasonId).role == 'moderator');
+    }
+
+    function isSeasonTeamManager(seasonId) {
+      return isTeamManager()
+        || (hasSeasonStaffDoc(seasonId) && seasonStaffData(seasonId).role == 'team_manager');
+    }
+
+    function effectiveTeamManagerId(seasonId) {
+      return (hasSeasonStaffDoc(seasonId) && seasonStaffData(seasonId).role == 'team_manager' && 'teamId' in seasonStaffData(seasonId))
+        ? seasonStaffData(seasonId).teamId
+        : (hasStaffDoc() && staffRoleData().role == 'team_manager' && 'teamId' in staffRoleData() ? staffRoleData().teamId : '');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidAppState(data) {
+      return data.keys().hasAll(['activeSeasonId', 'updatedAt'])
+        && data.keys().hasOnly(['activeSeasonId', 'currentMatchId', 'updatedAt'])
+        && isValidId(data.activeSeasonId)
+        && (!('currentMatchId' in data) || (data.currentMatchId is string && data.currentMatchId.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeason(data) {
+      return data.keys().hasAll([
+          'name', 'year', 'status', 'oversPerInnings', 'teamBudget',
+          'minSquadSize', 'maxSquadSize', 'categories', 'groups',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'year', 'location', 'logoPhotoId', 'ownerUid',
+          'status', 'oversPerInnings', 'winPoints', 'drawPoints', 'useCategories',
+          'teamBudget', 'minSquadSize', 'maxSquadSize', 'categories', 'groups',
+          'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && (!('location' in data) || (data.location is string && data.location.size() <= 80))
+        && (!('logoPhotoId' in data) || (data.logoPhotoId is string && data.logoPhotoId.size() <= 128))
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128))
+        && data.status in ['upcoming', 'auction', 'live', 'completed']
+        && data.oversPerInnings is int && data.oversPerInnings >= 1 && data.oversPerInnings <= 50
+        && (!('winPoints' in data) || (data.winPoints is int && data.winPoints >= 0 && data.winPoints <= 20))
+        && (!('drawPoints' in data) || (data.drawPoints is int && data.drawPoints >= 0 && data.drawPoints <= 20))
+        && (!('useCategories' in data) || data.useCategories is bool)
+        && data.teamBudget is int && data.teamBudget >= 0 && data.teamBudget <= 100000000
+        && data.minSquadSize is int && data.minSquadSize >= 1 && data.minSquadSize <= 25
+        && data.maxSquadSize is int && data.maxSquadSize >= data.minSquadSize && data.maxSquadSize <= 30
+        && data.categories is list && data.categories.size() <= 10
+        && (data.categories.size() == 0 || data.categories[0] is map)
+        && data.groups is list && data.groups.size() >= 1 && data.groups.size() <= 8
+        && data.groups[0] is string
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffRole(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'assignedByEmail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'teamId', 'seasonId', 'assignedByEmail', 'createdAt', 'updatedAt'])
+        && isValidEmailId(data.email)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.role in ['super_admin', 'admin', 'moderator', 'team_manager']
+        && (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128))
+        && (!('seasonId' in data) || (data.seasonId is string && data.seasonId.size() <= 128))
+        && isValidEmailId(data.assignedByEmail)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorEmail', 'actorName', 'actorRole', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['actorEmail', 'actorName', 'actorRole', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && isValidEmailId(data.actorEmail)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80
+        && data.actorRole in ['super_admin', 'admin', 'moderator', 'team_manager']
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 64
+        && data.entityType is string && data.entityType.size() >= 2 && data.entityType.size() <= 40
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll([
+          'seasonId', 'name', 'shortName', 'primaryColor', 'secondaryColor',
+          'budgetTotal', 'budgetSpent', 'budgetRemaining', 'squadCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'seasonId', 'name', 'shortName', 'primaryColor', 'secondaryColor',
+          'logoPhotoId', 'coverPhotoId', 'captainPlayerId', 'managerName', 'groupName',
+          'budgetTotal', 'budgetSpent', 'budgetRemaining', 'squadCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.seasonId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 8
+        && data.primaryColor is string && data.primaryColor.size() >= 4 && data.primaryColor.size() <= 16
+        && data.secondaryColor is string && data.secondaryColor.size() >= 4 && data.secondaryColor.size() <= 16
+        && (!('logoPhotoId' in data) || (data.logoPhotoId is string && data.logoPhotoId.size() <= 128))
+        && (!('coverPhotoId' in data) || (data.coverPhotoId is string && data.coverPhotoId.size() <= 128))
+        && (!('captainPlayerId' in data) || (data.captainPlayerId is string && data.captainPlayerId.size() <= 128))
+        && (!('managerName' in data) || (data.managerName is string && data.managerName.size() <= 80))
+        && (!('groupName' in data) || (data.groupName is string && data.groupName.size() <= 32))
+        && data.budgetTotal is int && data.budgetTotal >= 0
+        && data.budgetSpent is int && data.budgetSpent >= 0
+        && data.budgetRemaining is int && data.budgetRemaining >= 0
+        && data.squadCount is int && data.squadCount >= 0 && data.squadCount <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+          'seasonId', 'name', 'batch', 'playingRole', 'battingStyle',
+          'category', 'basePrice', 'auctionStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'seasonId', 'name', 'batch', 'jerseyNumber', 'playingRole', 'battingStyle', 'bowlingStyle',
+          'category', 'basePrice', 'soldPrice', 'teamId', 'auctionStatus',
+          'photoId', 'transferHistory', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.seasonId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.batch is string && data.batch.size() >= 1 && data.batch.size() <= 32
+        && (!('jerseyNumber' in data) || (data.jerseyNumber is string && data.jerseyNumber.size() <= 16))
+        && data.playingRole in ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper']
+        && data.battingStyle is string && data.battingStyle.size() >= 2 && data.battingStyle.size() <= 40
+        && (!('bowlingStyle' in data) || (data.bowlingStyle is string && data.bowlingStyle.size() <= 40))
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 32
+        && data.basePrice is int && data.basePrice >= 0
+        && (!('soldPrice' in data) || (data.soldPrice is int && data.soldPrice >= 0))
+        && (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128))
+        && data.auctionStatus in ['pending', 'on_block', 'sold', 'unsold']
+        && (!('photoId' in data) || (data.photoId is string && data.photoId.size() <= 128))
+        && (!('transferHistory' in data) || (data.transferHistory is list && data.transferHistory.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoto(data) {
+      return data.keys().hasAll(['dataUrl', 'mimeType', 'entityType', 'entityId', 'updatedAt'])
+        && data.keys().hasOnly(['dataUrl', 'mimeType', 'entityType', 'entityId', 'seasonId', 'ownerUid', 'updatedAt'])
+        && data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 140000
+        && data.mimeType in ['image/jpeg', 'image/webp', 'image/png']
+        && data.entityType in ['player', 'team', 'season']
+        && isValidId(data.entityId)
+        && (!('seasonId' in data) || (data.seasonId is string && data.seasonId.size() <= 128))
+        && (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() <= 128))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuctionState(data) {
+      return data.keys().hasAll(['seasonId', 'status', 'currentBid', 'roundNumber', 'updatedAt'])
+        && data.keys().hasOnly([
+          'seasonId', 'status', 'currentPlayerId', 'currentCategory',
+          'currentBid', 'highestBidderTeamId', 'highestBidderTeamName',
+          'timerEndsAtMs', 'roundNumber', 'lastResolution', 'updatedAt'
+        ])
+        && isValidId(data.seasonId)
+        && data.status in ['idle', 'live', 'paused', 'sold', 'unsold']
+        && (!('currentPlayerId' in data) || (data.currentPlayerId is string && data.currentPlayerId.size() <= 128))
+        && (!('currentCategory' in data) || (data.currentCategory is string && data.currentCategory.size() <= 32))
+        && data.currentBid is int && data.currentBid >= 0
+        && (!('highestBidderTeamId' in data) || (data.highestBidderTeamId is string && data.highestBidderTeamId.size() <= 128))
+        && (!('highestBidderTeamName' in data) || (data.highestBidderTeamName is string && data.highestBidderTeamName.size() <= 64))
+        && (!('timerEndsAtMs' in data) || data.timerEndsAtMs is int)
+        && data.roundNumber is int && data.roundNumber >= 1
+        && (!('lastResolution' in data) || data.lastResolution is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuctionBid(data) {
+      return data.keys().hasAll(['playerId', 'teamId', 'teamName', 'amount', 'bidderEmail', 'createdAt'])
+        && data.keys().hasOnly(['playerId', 'teamId', 'teamName', 'amount', 'bidderEmail', 'createdAt'])
+        && isValidId(data.playerId)
+        && isValidId(data.teamId)
+        && data.teamName is string && data.teamName.size() >= 1 && data.teamName.size() <= 64
+        && data.amount is int && data.amount > 0
+        && isValidEmailId(data.bidderEmail)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll(['seasonId', 'matchNumber', 'stage', 'teamAId', 'teamBId', 'oversLimit', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'seasonId', 'matchNumber', 'stage', 'groupName', 'teamAId', 'teamBId',
+          'scheduledAt', 'venue', 'oversLimit', 'status', 'activeScorerUid',
+          'activeScorerName', 'tossWinnerTeamId', 'tossDecision', 'playingXI_A',
+          'playingXI_B', 'currentInnings', 'innings1Summary', 'innings2Summary',
+          'resultText', 'winnerTeamId', 'manOfTheMatchPlayerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.seasonId)
+        && data.matchNumber is int && data.matchNumber >= 1
+        && data.stage in ['group', 'qualifier', 'eliminator', 'semi', 'final']
+        && (!('groupName' in data) || (data.groupName is string && data.groupName.size() <= 32))
+        && isValidId(data.teamAId)
+        && isValidId(data.teamBId)
+        && (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 64))
+        && (!('venue' in data) || (data.venue is string && data.venue.size() <= 80))
+        && data.oversLimit is int && data.oversLimit >= 1 && data.oversLimit <= 50
+        && data.status in ['scheduled', 'toss', 'live', 'innings_break', 'completed']
+        && (!('activeScorerUid' in data) || (data.activeScorerUid is string && data.activeScorerUid.size() <= 128))
+        && (!('activeScorerName' in data) || (data.activeScorerName is string && data.activeScorerName.size() <= 80))
+        && (!('tossWinnerTeamId' in data) || (data.tossWinnerTeamId is string && data.tossWinnerTeamId.size() <= 128))
+        && (!('tossDecision' in data) || data.tossDecision in ['bat', 'bowl'])
+        && (!('playingXI_A' in data) || (data.playingXI_A is list && data.playingXI_A.size() <= 15))
+        && (!('playingXI_B' in data) || (data.playingXI_B is list && data.playingXI_B.size() <= 15))
+        && (!('currentInnings' in data) || data.currentInnings in [1, 2])
+        && (!('innings1Summary' in data) || data.innings1Summary is map)
+        && (!('innings2Summary' in data) || data.innings2Summary is map)
+        && (!('resultText' in data) || (data.resultText is string && data.resultText.size() <= 160))
+        && (!('winnerTeamId' in data) || (data.winnerTeamId is string && data.winnerTeamId.size() <= 128))
+        && (!('manOfTheMatchPlayerId' in data) || (data.manOfTheMatchPlayerId is string && data.manOfTheMatchPlayerId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBallEvent(data) {
+      return data.keys().hasAll([
+          'inningsNumber', 'overNumber', 'ballInOver', 'legalBallNumber',
+          'strikerId', 'nonStrikerId', 'bowlerId', 'runsBat', 'extrasType',
+          'extrasRuns', 'totalRuns', 'isLegalDelivery', 'isWicket',
+          'isFour', 'isSix', 'createdByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'inningsNumber', 'overNumber', 'ballInOver', 'legalBallNumber',
+          'strikerId', 'nonStrikerId', 'bowlerId', 'runsBat', 'extrasType',
+          'extrasRuns', 'totalRuns', 'isLegalDelivery', 'isWicket',
+          'dismissalType', 'dismissedPlayerId', 'fielderId',
+          'isFour', 'isSix', 'createdByUid', 'createdAt'
+        ])
+        && data.inningsNumber in [1, 2]
+        && data.overNumber is int && data.overNumber >= 0 && data.overNumber <= 50
+        && data.ballInOver is int && data.ballInOver >= 0 && data.ballInOver <= 12
+        && data.legalBallNumber is int && data.legalBallNumber >= 0 && data.legalBallNumber <= 300
+        && isValidId(data.strikerId)
+        && isValidId(data.nonStrikerId)
+        && isValidId(data.bowlerId)
+        && data.runsBat is int && data.runsBat >= 0 && data.runsBat <= 7
+        && data.extrasType in ['none', 'wide', 'noball', 'bye', 'legbye']
+        && data.extrasRuns is int && data.extrasRuns >= 0 && data.extrasRuns <= 7
+        && data.totalRuns is int && data.totalRuns >= 0 && data.totalRuns <= 14
+        && data.isLegalDelivery is bool
+        && data.isWicket is bool
+        && (!('dismissalType' in data) || (data.dismissalType is string && data.dismissalType.size() <= 32))
+        && (!('dismissedPlayerId' in data) || (data.dismissedPlayerId is string && data.dismissedPlayerId.size() <= 128))
+        && (!('fielderId' in data) || (data.fielderId is string && data.fielderId.size() <= 128))
+        && data.isFour is bool
+        && data.isSix is bool
+        && data.createdByUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSeasonArchive(data) {
+      return data.keys().hasAll(['seasonName', 'year', 'completedAt'])
+        && data.keys().hasOnly([
+          'seasonName', 'year', 'championTeamId', 'runnerUpTeamId',
+          'mvpPlayerId', 'orangeCapPlayerId', 'purpleCapPlayerId',
+          'standingsSnapshot', 'completedAt'
+        ])
+        && data.seasonName is string && data.seasonName.size() >= 2 && data.seasonName.size() <= 80
+        && data.year is int && data.year >= 2020 && data.year <= 2100
+        && data.completedAt is timestamp;
+    }
+
+    function isValidQuickMatch(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'scorerName', 'title', 'oversLimit',
+          'teamAName', 'teamAShort', 'teamAColor',
+          'teamBName', 'teamBShort', 'teamBColor',
+          'teamAPlayers', 'teamBPlayers',
+          'tossWinner', 'tossDecision', 'status', 'currentInnings',
+          'balls', 'createdAtMs', 'updatedAtMs'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'scorerName', 'title', 'venue', 'oversLimit',
+          'teamAName', 'teamAShort', 'teamAColor',
+          'teamBName', 'teamBShort', 'teamBColor',
+          'teamAPlayers', 'teamBPlayers',
+          'tossWinner', 'tossDecision', 'status', 'currentInnings',
+          'strikerId', 'nonStrikerId', 'bowlerId',
+          'balls', 'winnerSide', 'resultText', 'motmName',
+          'createdAtMs', 'updatedAtMs'
+        ])
+        && isValidId(data.ownerUid)
+        && data.scorerName is string && data.scorerName.size() >= 1 && data.scorerName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && (!('venue' in data) || (data.venue is string && data.venue.size() <= 80))
+        && data.oversLimit is int && data.oversLimit >= 1 && data.oversLimit <= 50
+        && data.teamAName is string && data.teamAName.size() >= 1 && data.teamAName.size() <= 64
+        && data.teamAShort is string && data.teamAShort.size() >= 1 && data.teamAShort.size() <= 8
+        && data.teamAColor is string && data.teamAColor.size() <= 16
+        && data.teamBName is string && data.teamBName.size() >= 1 && data.teamBName.size() <= 64
+        && data.teamBShort is string && data.teamBShort.size() >= 1 && data.teamBShort.size() <= 8
+        && data.teamBColor is string && data.teamBColor.size() <= 16
+        && data.teamAPlayers is list && data.teamAPlayers.size() <= 20
+        && data.teamBPlayers is list && data.teamBPlayers.size() <= 20
+        && data.tossWinner in ['A', 'B']
+        && data.tossDecision in ['bat', 'bowl']
+        && data.status in ['live', 'innings_break', 'completed']
+        && data.currentInnings in [1, 2]
+        && (!('strikerId' in data) || (data.strikerId is string && data.strikerId.size() <= 128))
+        && (!('nonStrikerId' in data) || (data.nonStrikerId is string && data.nonStrikerId.size() <= 128))
+        && (!('bowlerId' in data) || (data.bowlerId is string && data.bowlerId.size() <= 128))
+        && data.balls is list && data.balls.size() <= 600
+        && (!('winnerSide' in data) || data.winnerSide in ['A', 'B', 'tie'])
+        && (!('resultText' in data) || (data.resultText is string && data.resultText.size() <= 160))
+        && (!('motmName' in data) || (data.motmName is string && data.motmName.size() <= 80))
+        && data.createdAtMs is int
+        && data.updatedAtMs is int;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Global App State (Public Read, Admin / Tournament Owner Write)
+    match /appState/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update: if isValidId(docId)
+        && isValidAppState(incoming())
+        && incoming().updatedAt == request.time
+        && (isAdmin() || isSeasonAdmin(incoming().activeSeasonId));
+      allow delete: if false;
+    }
+
+    // 1b. User Profiles (Display Name chosen on first login, Owner-Only)
+    match /userProfiles/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // 2. Seasons & Tournament Rules (Public Read, Verified Creator Create, Season Admin Write)
+    match /seasons/{seasonId} {
+      allow get: if isValidId(seasonId);
+      allow list: if true;
+      allow create: if isVerifiedUser() && isValidId(seasonId)
+        && isValidSeason(incoming())
+        && (isAdmin() || incoming().ownerUid == request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSeasonAdmin(seasonId) && isValidId(seasonId)
+        && isValidSeason(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isSeasonAdmin(seasonId) && isValidId(seasonId);
+
+      // Per-Tournament Private Staff Roles (Admin, Scorer, Team Manager)
+      match /staff/{staffEmail} {
+        allow get: if isValidId(seasonId) && isValidEmailId(staffEmail)
+          && (isSeasonAdmin(seasonId) || (isVerifiedUser() && userEmail() == staffEmail));
+        allow list: if isSeasonAdmin(seasonId);
+        allow create: if isSeasonAdmin(seasonId) && isValidEmailId(staffEmail)
+          && isValidStaffRole(incoming())
+          && incoming().email == staffEmail
+          && incoming().assignedByEmail == userEmail()
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && incoming().role != 'super_admin';
+        allow update: if isSeasonAdmin(seasonId) && isValidEmailId(staffEmail)
+          && isValidStaffRole(incoming())
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().assignedByEmail == userEmail()
+          && incoming().updatedAt == request.time
+          && incoming().role != 'super_admin'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'teamId', 'seasonId', 'displayName', 'assignedByEmail', 'updatedAt']);
+        allow delete: if isSeasonAdmin(seasonId) && isValidEmailId(staffEmail)
+          && staffEmail != 'mdrahat73184@gmail.com';
+      }
+    }
+
+    // 3. Global Staff Roles (STRICTLY PRIVATE — NEVER readable by visitors)
+    match /staffRoles/{staffEmail} {
+      allow get: if isValidEmailId(staffEmail)
+        && (isAdmin() || (isVerifiedUser() && userEmail() == staffEmail));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidEmailId(staffEmail)
+        && isValidStaffRole(incoming())
+        && incoming().email == staffEmail
+        && incoming().assignedByEmail == userEmail()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (staffEmail != 'mdrahat73184@gmail.com' || incoming().role == 'super_admin')
+        && (incoming().role != 'super_admin' || isSuperAdmin());
+      allow update: if isAdmin() && isValidEmailId(staffEmail)
+        && isValidStaffRole(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().assignedByEmail == userEmail()
+        && incoming().updatedAt == request.time
+        && (staffEmail != 'mdrahat73184@gmail.com' || incoming().role == 'super_admin')
+        && (incoming().role != 'super_admin' || isSuperAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'teamId', 'seasonId', 'displayName', 'assignedByEmail', 'updatedAt']);
+      allow delete: if isAdmin() && isValidEmailId(staffEmail)
+        && staffEmail != 'mdrahat73184@gmail.com';
+    }
+
+    // 4. Activity Logs (Admin Read, Verified Staff/Creator Append-Only, Immutable)
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isVerifiedUser() && existing().actorEmail == userEmail()));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.actorEmail == userEmail());
+      allow create: if isVerifiedUser() && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().actorEmail == userEmail()
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // 5. Teams (Public Read, Season Admin Write)
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId);
+      allow list: if true;
+      allow create: if isValidId(teamId)
+        && isValidTeam(incoming())
+        && isSeasonAdmin(incoming().seasonId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(teamId)
+        && isValidTeam(incoming())
+        && isSeasonAdmin(incoming().seasonId)
+        && incoming().seasonId == existing().seasonId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(teamId) && isSeasonAdmin(existing().seasonId);
+    }
+
+    // 6. Players (Public Read, Season Admin Write)
+    match /players/{playerId} {
+      allow get: if isValidId(playerId);
+      allow list: if true;
+      allow create: if isValidId(playerId)
+        && isValidPlayer(incoming())
+        && isSeasonAdmin(incoming().seasonId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(playerId)
+        && isValidPlayer(incoming())
+        && isSeasonAdmin(incoming().seasonId)
+        && incoming().seasonId == existing().seasonId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(playerId) && isSeasonAdmin(existing().seasonId);
+    }
+
+    // 7. Photos (<100KB compressed docs, Public Read, Season Admin or Owner Write)
+    match /photos/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if false;
+      allow create, update: if isValidId(photoId)
+        && isValidPhoto(incoming())
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || ('seasonId' in incoming() && isSeasonAdmin(incoming().seasonId))
+          || (isVerifiedUser() && 'ownerUid' in incoming() && incoming().ownerUid == request.auth.uid)
+        );
+      allow delete: if isAdmin() || (isVerifiedUser() && 'ownerUid' in existing() && existing().ownerUid == request.auth.uid);
+    }
+
+    // 8. Live Auction (Public Read, Season Admin Control, Team Manager Bid via Transaction)
+    match /auctions/{seasonId} {
+      allow get: if isValidId(seasonId);
+      allow list: if false;
+      allow create: if isSeasonAdmin(seasonId) && isValidId(seasonId)
+        && isValidAuctionState(incoming())
+        && incoming().seasonId == seasonId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(seasonId) && isValidAuctionState(incoming()) && incoming().updatedAt == request.time && (
+        isSeasonAdmin(seasonId) || (
+          isSeasonTeamManager(seasonId)
+          && effectiveTeamManagerId(seasonId) != ''
+          && isValidId(effectiveTeamManagerId(seasonId))
+          && existing().status == 'live'
+          && incoming().status == 'live'
+          && incoming().currentPlayerId == existing().currentPlayerId
+          && incoming().highestBidderTeamId == effectiveTeamManagerId(seasonId)
+          && ((!('highestBidderTeamId' in existing()) || existing().highestBidderTeamId == '')
+            ? incoming().currentBid >= existing().currentBid
+            : incoming().currentBid > existing().currentBid)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['currentBid', 'highestBidderTeamId', 'highestBidderTeamName', 'timerEndsAtMs', 'updatedAt'])
+        )
+      );
+      allow delete: if isSeasonAdmin(seasonId) && isValidId(seasonId);
+
+      match /bids/{bidId} {
+        allow get: if isValidId(seasonId) && isValidId(bidId);
+        allow list: if isValidId(seasonId);
+        allow create: if isValidId(seasonId) && isValidId(bidId)
+          && exists(/databases/$(database)/documents/auctions/$(seasonId))
+          && isValidAuctionBid(incoming())
+          && incoming().bidderEmail == userEmail()
+          && incoming().createdAt == request.time
+          && (isSeasonAdmin(seasonId) || (
+            isSeasonTeamManager(seasonId)
+            && effectiveTeamManagerId(seasonId) != ''
+            && isValidId(effectiveTeamManagerId(seasonId))
+            && incoming().teamId == effectiveTeamManagerId(seasonId)
+          ));
+        allow update, delete: if isSeasonAdmin(seasonId) && isValidId(seasonId) && isValidId(bidId);
+      }
+    }
+
+    // 9. Matches & Ball Events (Public Read, Season Admin Schedule, Single Active Scorer Lock)
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId);
+      allow list: if true;
+      allow create: if isValidId(matchId)
+        && isValidMatch(incoming())
+        && isSeasonAdmin(incoming().seasonId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(matchId) && isValidMatch(incoming()) && incoming().updatedAt == request.time && incoming().createdAt == existing().createdAt && (
+        isSeasonAdmin(existing().seasonId) || (
+          isSeasonScorer(existing().seasonId)
+          && existing().status != 'completed'
+          && (!('activeScorerUid' in existing()) || existing().activeScorerUid == '' || existing().activeScorerUid == request.auth.uid)
+          && (!('activeScorerUid' in incoming()) || incoming().activeScorerUid == '' || incoming().activeScorerUid == request.auth.uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'activeScorerUid', 'activeScorerName', 'tossWinnerTeamId',
+            'tossDecision', 'playingXI_A', 'playingXI_B', 'currentInnings',
+            'innings1Summary', 'innings2Summary', 'resultText', 'winnerTeamId',
+            'manOfTheMatchPlayerId', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(matchId) && isSeasonAdmin(existing().seasonId);
+
+      match /balls/{ballId} {
+        allow get: if isValidId(matchId) && isValidId(ballId);
+        allow list: if isValidId(matchId);
+        allow create: if isValidId(matchId) && isValidId(ballId)
+          && isValidBallEvent(incoming())
+          && incoming().createdAt == request.time
+          && (
+            isSeasonAdmin(get(/databases/$(database)/documents/matches/$(matchId)).data.seasonId) || (
+              isSeasonScorer(get(/databases/$(database)/documents/matches/$(matchId)).data.seasonId)
+              && get(/databases/$(database)/documents/matches/$(matchId)).data.activeScorerUid == request.auth.uid
+              && get(/databases/$(database)/documents/matches/$(matchId)).data.status != 'completed'
+            )
+          );
+        allow update: if false;
+        allow delete: if isValidId(matchId) && isValidId(ballId) && (
+          isSeasonAdmin(get(/databases/$(database)/documents/matches/$(matchId)).data.seasonId) || (
+            isSeasonScorer(get(/databases/$(database)/documents/matches/$(matchId)).data.seasonId)
+            && get(/databases/$(database)/documents/matches/$(matchId)).data.activeScorerUid == request.auth.uid
+            && get(/databases/$(database)/documents/matches/$(matchId)).data.status != 'completed'
+          )
+        );
+      }
+    }
+
+    // 10. Season Archives (Public Read, Season Admin Write)
+    match /seasonArchives/{seasonId} {
+      allow get: if isValidId(seasonId);
+      allow list: if true;
+      allow create, update: if isSeasonAdmin(seasonId) && isValidId(seasonId)
+        && isValidSeasonArchive(incoming())
+        && incoming().completedAt == request.time;
+      allow delete: if isSeasonAdmin(seasonId) && isValidId(seasonId);
+    }
+
+    // 11. Standalone Quick Matches (Public Read, Owner Write)
+    match /quickMatches/{quickMatchId} {
+      allow get: if isValidId(quickMatchId);
+      allow list: if true;
+      allow create: if isVerifiedUser() && isValidId(quickMatchId)
+        && isValidQuickMatch(incoming())
+        && incoming().ownerUid == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidId(quickMatchId)
+        && isValidQuickMatch(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow delete: if isVerifiedUser() && isValidId(quickMatchId)
+        && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+  }
+}

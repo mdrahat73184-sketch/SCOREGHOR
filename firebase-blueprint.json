@@ -1,0 +1,338 @@
+{
+  "entities": {
+    "AppState": {
+      "title": "AppState",
+      "description": "Global active season and featured live match pointer.",
+      "type": "object",
+      "properties": {
+        "activeSeasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "currentMatchId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activeSeasonId", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Custom display name set by authenticated user on first login (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "Season": {
+      "title": "Season",
+      "description": "Tournament rules, logo, location, points, overs, budget, squad limits, optional categories, and groups.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "year": { "type": "integer" },
+        "location": { "type": "string", "maxLength": 80 },
+        "logoPhotoId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["upcoming", "auction", "live", "completed"] },
+        "oversPerInnings": { "type": "integer" },
+        "winPoints": { "type": "integer" },
+        "drawPoints": { "type": "integer" },
+        "useCategories": { "type": "boolean" },
+        "teamBudget": { "type": "integer" },
+        "minSquadSize": { "type": "integer" },
+        "maxSquadSize": { "type": "integer" },
+        "categories": { "type": "array" },
+        "groups": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "year", "status", "oversPerInnings", "teamBudget", "minSquadSize", "maxSquadSize", "categories", "groups", "createdAt", "updatedAt"]
+    },
+    "StaffRole": {
+      "title": "StaffRole",
+      "description": "Private RBAC role mapping keyed by lowercase email. Never readable by visitors.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 5, "maxLength": 128, "pattern": "^[^/\\s@]+@[^/\\s@]+\\.[^/\\s@]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "moderator", "team_manager"] },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "seasonId": { "type": "string", "maxLength": 128 },
+        "assignedByEmail": { "type": "string", "minLength": 5, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "assignedByEmail", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable staff audit log.",
+      "type": "object",
+      "properties": {
+        "actorEmail": { "type": "string", "minLength": 5, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "actorRole": { "type": "string", "enum": ["super_admin", "admin", "moderator", "team_manager"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "entityType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorEmail", "actorName", "actorRole", "action", "entityType", "entityId", "summary", "createdAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Public team profile with logo, cover photo, and colors (no sensitive contact info).",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "primaryColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "secondaryColor": { "type": "string", "minLength": 4, "maxLength": 16 },
+        "logoPhotoId": { "type": "string", "maxLength": 128 },
+        "coverPhotoId": { "type": "string", "maxLength": 128 },
+        "captainPlayerId": { "type": "string", "maxLength": 128 },
+        "managerName": { "type": "string", "maxLength": 80 },
+        "groupName": { "type": "string", "maxLength": 32 },
+        "budgetTotal": { "type": "integer" },
+        "budgetSpent": { "type": "integer" },
+        "budgetRemaining": { "type": "integer" },
+        "squadCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "name", "shortName", "primaryColor", "secondaryColor", "budgetTotal", "budgetSpent", "budgetRemaining", "squadCount", "createdAt", "updatedAt"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Public player profile without emails or phone numbers.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "batch": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "jerseyNumber": { "type": "string", "maxLength": 16 },
+        "playingRole": { "type": "string", "enum": ["Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"] },
+        "battingStyle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "bowlingStyle": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "basePrice": { "type": "integer" },
+        "soldPrice": { "type": "integer" },
+        "teamId": { "type": "string", "maxLength": 128 },
+        "auctionStatus": { "type": "string", "enum": ["pending", "on_block", "sold", "unsold"] },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "transferHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "name", "batch", "playingRole", "battingStyle", "category", "basePrice", "auctionStatus", "createdAt", "updatedAt"]
+    },
+    "Photo": {
+      "title": "Photo",
+      "description": "Compressed under-100KB image document stored separately from entity docs.",
+      "type": "object",
+      "properties": {
+        "dataUrl": { "type": "string", "minLength": 20, "maxLength": 140000 },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/webp", "image/png"] },
+        "entityType": { "type": "string", "enum": ["player", "team", "season"] },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "seasonId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dataUrl", "mimeType", "entityType", "entityId", "updatedAt"]
+    },
+    "AuctionState": {
+      "title": "AuctionState",
+      "description": "Live auction state for a season.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["idle", "live", "paused", "sold", "unsold"] },
+        "currentPlayerId": { "type": "string", "maxLength": 128 },
+        "currentCategory": { "type": "string", "maxLength": 32 },
+        "currentBid": { "type": "integer" },
+        "highestBidderTeamId": { "type": "string", "maxLength": 128 },
+        "highestBidderTeamName": { "type": "string", "maxLength": 64 },
+        "timerEndsAtMs": { "type": "integer" },
+        "roundNumber": { "type": "integer" },
+        "lastResolution": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "status", "currentBid", "roundNumber", "updatedAt"]
+    },
+    "AuctionBid": {
+      "title": "AuctionBid",
+      "description": "Bid entry inside a season auction.",
+      "type": "object",
+      "properties": {
+        "playerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "teamName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "amount": { "type": "integer" },
+        "bidderEmail": { "type": "string", "minLength": 5, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["playerId", "teamId", "teamName", "amount", "bidderEmail", "createdAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Fixture, toss, playing XI, active scorer lock, and match summaries.",
+      "type": "object",
+      "properties": {
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchNumber": { "type": "integer" },
+        "stage": { "type": "string", "enum": ["group", "qualifier", "eliminator", "semi", "final"] },
+        "groupName": { "type": "string", "maxLength": 32 },
+        "teamAId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "teamBId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "venue": { "type": "string", "maxLength": 80 },
+        "oversLimit": { "type": "integer" },
+        "status": { "type": "string", "enum": ["scheduled", "toss", "live", "innings_break", "completed"] },
+        "activeScorerUid": { "type": "string", "maxLength": 128 },
+        "activeScorerName": { "type": "string", "maxLength": 80 },
+        "currentInnings": { "type": "integer" },
+        "resultText": { "type": "string", "maxLength": 160 },
+        "winnerTeamId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonId", "matchNumber", "stage", "teamAId", "teamBId", "oversLimit", "status", "createdAt", "updatedAt"]
+    },
+    "BallEvent": {
+      "title": "BallEvent",
+      "description": "Immutable/undoable ball-by-ball cricket event.",
+      "type": "object",
+      "properties": {
+        "inningsNumber": { "type": "integer" },
+        "overNumber": { "type": "integer" },
+        "ballInOver": { "type": "integer" },
+        "legalBallNumber": { "type": "integer" },
+        "strikerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "nonStrikerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bowlerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "runsBat": { "type": "integer" },
+        "extrasType": { "type": "string", "enum": ["none", "wide", "noball", "bye", "legbye"] },
+        "extrasRuns": { "type": "integer" },
+        "totalRuns": { "type": "integer" },
+        "isLegalDelivery": { "type": "boolean" },
+        "isWicket": { "type": "boolean" },
+        "dismissalType": { "type": "string", "maxLength": 32 },
+        "dismissedPlayerId": { "type": "string", "maxLength": 128 },
+        "fielderId": { "type": "string", "maxLength": 128 },
+        "isFour": { "type": "boolean" },
+        "isSix": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inningsNumber", "overNumber", "ballInOver", "legalBallNumber", "strikerId", "nonStrikerId", "bowlerId", "runsBat", "extrasType", "extrasRuns", "totalRuns", "isLegalDelivery", "isWicket", "isFour", "isSix", "createdByUid", "createdAt"]
+    },
+    "SeasonArchive": {
+      "title": "SeasonArchive",
+      "description": "Archived completed season winners and standings snapshot.",
+      "type": "object",
+      "properties": {
+        "seasonName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "year": { "type": "integer" },
+        "championTeamId": { "type": "string", "maxLength": 128 },
+        "runnerUpTeamId": { "type": "string", "maxLength": 128 },
+        "mvpPlayerId": { "type": "string", "maxLength": 128 },
+        "orangeCapPlayerId": { "type": "string", "maxLength": 128 },
+        "purpleCapPlayerId": { "type": "string", "maxLength": 128 },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonName", "year", "completedAt"]
+    },
+    "QuickMatch": {
+      "title": "QuickMatch",
+      "description": "Standalone single quick match created from Home page.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "scorerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "venue": { "type": "string", "maxLength": 80 },
+        "oversLimit": { "type": "integer" },
+        "teamAName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "teamAShort": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "teamAColor": { "type": "string", "maxLength": 16 },
+        "teamBName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "teamBShort": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "teamBColor": { "type": "string", "maxLength": 16 },
+        "teamAPlayers": { "type": "array" },
+        "teamBPlayers": { "type": "array" },
+        "tossWinner": { "type": "string", "enum": ["A", "B"] },
+        "tossDecision": { "type": "string", "enum": ["bat", "bowl"] },
+        "status": { "type": "string", "enum": ["live", "innings_break", "completed"] },
+        "currentInnings": { "type": "integer" },
+        "balls": { "type": "array" },
+        "createdAtMs": { "type": "integer" },
+        "updatedAtMs": { "type": "integer" }
+      },
+      "required": ["ownerUid", "scorerName", "title", "oversLimit", "teamAName", "teamAShort", "teamBName", "teamBShort", "tossWinner", "tossDecision", "status", "currentInnings", "balls", "createdAtMs", "updatedAtMs"]
+    }
+  },
+  "firestore": {
+    "/appState/{docId}": {
+      "schema": { "$ref": "#/entities/AppState" },
+      "description": "Global active season and live match pointer."
+    },
+    "/userProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User chosen display name set on first login."
+    },
+    "/seasons/{seasonId}": {
+      "schema": { "$ref": "#/entities/Season" },
+      "description": "Tournament rules, logo, location, points, overs, budget, squad limits, and categories."
+    },
+    "/seasons/{seasonId}/staff/{staffEmail}": {
+      "schema": { "$ref": "#/entities/StaffRole" },
+      "description": "Private tournament-scoped RBAC roles (Admin, Scorer, Team Manager)."
+    },
+    "/staffRoles/{staffEmail}": {
+      "schema": { "$ref": "#/entities/StaffRole" },
+      "description": "Private global staff RBAC roles keyed by lowercase verified email."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable audit trail of staff changes."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Tournament teams with logo and cover photo (public, no PII)."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Registered players (public, no PII)."
+    },
+    "/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/Photo" },
+      "description": "Compressed <100KB cropped photos for players, teams, and tournaments."
+    },
+    "/auctions/{seasonId}": {
+      "schema": { "$ref": "#/entities/AuctionState" },
+      "description": "Live auction stage state per season."
+    },
+    "/auctions/{seasonId}/bids/{bidId}": {
+      "schema": { "$ref": "#/entities/AuctionBid" },
+      "description": "Live auction bids for a season."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Matches, toss, playing XI, active scorer lock, and summaries."
+    },
+    "/matches/{matchId}/balls/{ballId}": {
+      "schema": { "$ref": "#/entities/BallEvent" },
+      "description": "Ball-by-ball events (single source of truth for all stats)."
+    },
+    "/seasonArchives/{seasonId}": {
+      "schema": { "$ref": "#/entities/SeasonArchive" },
+      "description": "Archived completed seasons."
+    },
+    "/quickMatches/{quickMatchId}": {
+      "schema": { "$ref": "#/entities/QuickMatch" },
+      "description": "Publicly viewable live Quick Matches owned by the match creator."
+    }
+  }
+}

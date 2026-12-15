@@ -1,0 +1,6 @@
+{
+  "name": "NPL – Nursing Premier League",
+  "description": "Mobile-first cricket season management PWA for Nursing Premier League.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
