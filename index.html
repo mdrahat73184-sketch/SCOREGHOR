@@ -25,6 +25,41 @@
   </head>
   <body class="overflow-x-hidden bg-[#070F1E] text-slate-100 antialiased selection:bg-teal-500/30 selection:text-teal-200">
     <div id="root"></div>
+    <script>
+      (function () {
+        var bootError = '';
+        window.addEventListener('error', function (ev) {
+          if (!window.__SCOREGHOR_BOOTED__) {
+            var msg = (ev && ev.message) || (ev && ev.target && ev.target.src ? 'Failed to load: ' + ev.target.src : '');
+            if (msg) bootError = msg;
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function (ev) {
+          if (!window.__SCOREGHOR_BOOTED__ && ev && ev.reason) {
+            bootError = String(ev.reason && ev.reason.message ? ev.reason.message : ev.reason);
+          }
+        });
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (window.__SCOREGHOR_BOOTED__ || (root && root.childElementCount > 0)) return;
+          if (!root) return;
+          var hasRawSrcScript = !!document.querySelector('script[src*="/src/main.tsx"]');
+          var hint = hasRawSrcScript
+            ? 'GitHub Pages is serving raw source files instead of the built app. Open Repository Settings → Pages → Build and deployment → Source → select "GitHub Actions", then re-run the workflow.'
+            : (bootError || 'App script could not initialize. Please hard-refresh (Ctrl+Shift+R) or clear site data.');
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#070F1E;color:#E2E8F0;font-family:system-ui,sans-serif;">' +
+              '<div style="max-width:460px;width:100%;border:1px solid rgba(148,163,184,.25);border-radius:16px;padding:24px;background:#0B1628;">' +
+                '<div style="font-size:18px;font-weight:700;color:#FBBF24;margin-bottom:8px;">ScoreGhor – Setup Check</div>' +
+                '<p style="font-size:14px;line-height:1.55;color:#CBD5E1;margin:0 0 14px 0;"></p>' +
+                '<button onclick="location.reload()" style="padding:10px 16px;border-radius:10px;border:0;background:#0D9488;color:#fff;font-weight:600;cursor:pointer;">Reload</button>' +
+              '</div>' +
+            '</div>';
+          var p = root.querySelector('p');
+          if (p) p.textContent = hint;
+        }, 3500);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
