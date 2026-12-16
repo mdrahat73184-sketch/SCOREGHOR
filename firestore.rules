@@ -240,8 +240,7 @@ service cloud.firestore {
 
     function isValidPlayer(data) {
       return data.keys().hasAll([
-          'seasonId', 'name', 'batch', 'playingRole', 'battingStyle',
-          'category', 'basePrice', 'auctionStatus', 'createdAt', 'updatedAt'
+          'seasonId', 'name', 'playingRole', 'auctionStatus', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'seasonId', 'name', 'batch', 'jerseyNumber', 'playingRole', 'battingStyle', 'bowlingStyle',
@@ -250,13 +249,13 @@ service cloud.firestore {
         ])
         && isValidId(data.seasonId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
-        && data.batch is string && data.batch.size() >= 1 && data.batch.size() <= 32
+        && (!('batch' in data) || (data.batch is string && data.batch.size() <= 32))
         && (!('jerseyNumber' in data) || (data.jerseyNumber is string && data.jerseyNumber.size() <= 16))
         && data.playingRole in ['Batsman', 'Bowler', 'All-Rounder', 'Wicket-Keeper']
-        && data.battingStyle is string && data.battingStyle.size() >= 2 && data.battingStyle.size() <= 40
+        && (!('battingStyle' in data) || (data.battingStyle is string && data.battingStyle.size() <= 40))
         && (!('bowlingStyle' in data) || (data.bowlingStyle is string && data.bowlingStyle.size() <= 40))
-        && data.category is string && data.category.size() >= 1 && data.category.size() <= 32
-        && data.basePrice is int && data.basePrice >= 0
+        && (!('category' in data) || (data.category is string && data.category.size() <= 32))
+        && (!('basePrice' in data) || (data.basePrice is int && data.basePrice >= 0))
         && (!('soldPrice' in data) || (data.soldPrice is int && data.soldPrice >= 0))
         && (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128))
         && data.auctionStatus in ['pending', 'on_block', 'sold', 'unsold']

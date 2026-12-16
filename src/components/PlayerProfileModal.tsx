@@ -93,10 +93,14 @@ export const PlayerProfileModal: React.FC<PlayerProfileModalProps> = ({
                 <span className="font-semibold text-teal-300">
                   {team ? team.name : t('ফ্রি-পুল', 'Free Pool')}
                 </span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span>
-                  {t('সেশন:', 'Session:')} <strong className="text-white">{player.batch}</strong>
-                </span>
+                {player.batch && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>
+                      {t('সেশন:', 'Session:')} <strong className="text-white">{player.batch}</strong>
+                    </span>
+                  </>
+                )}
                 <span aria-hidden="true" className="text-slate-600">·</span>
                 <span className="text-amber-300">{player.category}</span>
               </div>

@@ -494,10 +494,14 @@ export const AuctionStage: React.FC<AuctionStageProps> = ({
                   {currentPlayer.name}
                 </h3>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                  <span>
-                    {t('সেশন:', 'Session:')} {currentPlayer.batch}
-                  </span>
-                  <span aria-hidden="true">·</span>
+                  {currentPlayer.batch && (
+                    <>
+                      <span>
+                        {t('সেশন:', 'Session:')} {currentPlayer.batch}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
                   <span>{currentPlayer.battingStyle}</span>
                   {currentPlayer.bowlingStyle && currentPlayer.bowlingStyle !== 'None' && (
                     <>
@@ -916,7 +920,8 @@ export const AuctionStage: React.FC<AuctionStageProps> = ({
                               {team.captainPlayerId === p.id ? ' (C)' : ''}
                             </div>
                             <div className="text-[11px] text-slate-400">
-                              {p.playingRole} · {t('সেশন:', 'Session:')} {p.batch} · {p.category}
+                              {p.playingRole}
+                              {p.batch ? ` · ${t('সেশন:', 'Session:')} ${p.batch}` : ''} · {p.category}
                             </div>
                           </div>
                         </div>
@@ -1026,7 +1031,7 @@ export const AuctionStage: React.FC<AuctionStageProps> = ({
                         ) : null}
                       </div>
                       <div className="text-xs text-slate-400">
-                        {t('সেশন:', 'Session:')} {p.batch} · {p.playingRole} · Base{' '}
+                        {p.batch ? `${t('সেশন:', 'Session:')} ${p.batch} · ` : ''}{p.playingRole} · Base{' '}
                         <span className="font-mono-num">{p.basePrice.toLocaleString('en-US')}</span>
                         {p.auctionStatus === 'unsold' && ' · Unsold'}
                       </div>

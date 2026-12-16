@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import fallbackCrestLogo from '../assets/images/crownpitch_crest_logo_1797328184263.jpg';
+import scoreghorLogo from '../assets/images/scoreghor_logo_1797352743232.jpg';
 import {
   QuickMatchRecord,
   SeasonConfig,
@@ -30,8 +32,8 @@ interface HomeHubProps {
   onOpenLogin: () => void;
 }
 
-const SCOREGHOR_LOGO = '/src/assets/images/crownpitch_crest_logo_1797328184263.jpg';
-const SCOREGHOR_NEW_LOGO = '/src/assets/images/scoreghor_logo_1797352743232.jpg';
+const SCOREGHOR_LOGO = fallbackCrestLogo;
+const SCOREGHOR_NEW_LOGO = scoreghorLogo;
 
 export const HomeHub: React.FC<HomeHubProps> = ({
   seasons,

@@ -1256,7 +1256,7 @@ export const LiveScorerConsole: React.FC<LiveScorerConsoleProps> = ({
                 <option value="">{t('নির্বাচন করুন', 'Select')}</option>
                 {[...squadA, ...squadB].map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({t('সেশন', 'Session')}: {p.batch})
+                    {p.name} ({p.batch ? `${t('সেশন', 'Session')}: ${p.batch}` : p.playingRole})
                   </option>
                 ))}
               </select>

@@ -298,6 +298,13 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
           )}
         </div>
 
+        <p className="mt-1.5 text-[11px] text-slate-400">
+          {t(
+            'শুধুমাত্র নাম (*) ও Playing Role (*) বাধ্যতামূলক; বাকি সব তথ্য ঐচ্ছিক (পরে যেকোনো সময় যোগ করা যাবে)।',
+            'Only Name (*) & Playing Role (*) are mandatory; all other details are optional and editable later.'
+          )}
+        </p>
+
         {msg && (
           <div
             className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs ${
@@ -347,8 +354,8 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
 
           <div className="grid grid-cols-4 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-slate-300">
-                {t('খেলোয়াড়ের নাম', 'Player Name')}
+              <label className="block text-xs font-medium text-slate-200">
+                {t('খেলোয়াড়ের নাম', 'Player Name')} <span className="text-amber-400">*</span>
               </label>
               <input
                 type="text"
@@ -361,10 +368,11 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300">Session</label>
+              <label className="block text-xs font-medium text-slate-400">
+                Session <span className="text-[10px]">({t('ঐচ্ছিক', 'Opt')})</span>
+              </label>
               <input
                 type="text"
-                required
                 maxLength={32}
                 value={batch}
                 onChange={(e) => setBatch(e.target.value)}
@@ -373,7 +381,9 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300">Jersey #</label>
+              <label className="block text-xs font-medium text-slate-400">
+                Jersey # <span className="text-[10px]">({t('ঐচ্ছিক', 'Opt')})</span>
+              </label>
               <input
                 type="text"
                 maxLength={16}
@@ -387,8 +397,11 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300">Playing Role</label>
+              <label className="block text-xs font-medium text-slate-200">
+                Playing Role <span className="text-amber-400">*</span>
+              </label>
               <select
+                required
                 value={playingRole}
                 onChange={(e) => setPlayingRole(e.target.value as PlayingRole)}
                 className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-700 bg-[#070F1E] px-3 text-sm text-slate-100"
@@ -401,7 +414,9 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300">Category</label>
+              <label className="block text-xs font-medium text-slate-400">
+                Category <span className="text-[10px]">({t('ঐচ্ছিক', 'Optional')})</span>
+              </label>
               {season.categories.length > 0 && season.useCategories !== false ? (
                 <select
                   value={category}
@@ -428,7 +443,9 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300">Batting Style</label>
+              <label className="block text-xs font-medium text-slate-400">
+                Batting Style <span className="text-[10px]">({t('ঐচ্ছিক', 'Optional')})</span>
+              </label>
               <select
                 value={battingStyle}
                 onChange={(e) => setBattingStyle(e.target.value)}
@@ -439,7 +456,9 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-300">Bowling Style</label>
+              <label className="block text-xs font-medium text-slate-400">
+                Bowling Style <span className="text-[10px]">({t('ঐচ্ছিক', 'Optional')})</span>
+              </label>
               <select
                 value={bowlingStyle}
                 onChange={(e) => setBowlingStyle(e.target.value)}
@@ -458,13 +477,14 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-300">Base Price</label>
+              <label className="block text-xs font-medium text-slate-400">
+                Base Price <span className="text-[10px]">({t('ঐচ্ছিক', 'Optional')})</span>
+              </label>
               <input
                 type="number"
                 min={0}
-                required
                 value={basePrice}
-                onChange={(e) => setBasePrice(Number(e.target.value))}
+                onChange={(e) => setBasePrice(Number(e.target.value) || 0)}
                 className="mt-1 w-full min-h-[44px] rounded-xl border border-slate-700 bg-[#070F1E] px-3 font-mono-num text-sm text-slate-100"
               />
             </div>
@@ -599,8 +619,12 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
                         )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                        <span>{t('সেশন', 'Session')}: {p.batch}</span>
-                        <span aria-hidden="true">·</span>
+                        {p.batch && (
+                          <>
+                            <span>{t('সেশন', 'Session')}: {p.batch}</span>
+                            <span aria-hidden="true">·</span>
+                          </>
+                        )}
                         <span>{p.playingRole}</span>
                         <span aria-hidden="true">·</span>
                         <span className="text-amber-300">{p.category}</span>
@@ -685,7 +709,8 @@ export const PlayersManager: React.FC<PlayersManagerProps> = ({
               </button>
             </div>
             <p className="mt-1 text-sm text-slate-300">
-              {transferPlayer.name} ({transferPlayer.batch})
+              {transferPlayer.name}
+              {transferPlayer.batch ? ` (${transferPlayer.batch})` : ` · ${transferPlayer.playingRole}`}
             </p>
 
             <div className="mt-4 space-y-3.5">

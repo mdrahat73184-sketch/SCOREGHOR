@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
-import { Award, Share2, X } from 'lucide-react';
+import { Award, Download, Share2, X } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -35,6 +35,7 @@ export const MatchScorecardModal: React.FC<MatchScorecardModalProps> = ({
   const [balls, setBalls] = useState<BallEventRecord[]>([]);
   const [inningsTab, setInningsTab] = useState<1 | 2>(1);
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareMode, setShareMode] = useState<'summary' | 'scoresheet'>('summary');
 
   useEffect(() => {
     if (!match) return;
@@ -130,18 +131,32 @@ export const MatchScorecardModal: React.FC<MatchScorecardModalProps> = ({
               {t('সম্পূর্ণ স্কোরকার্ড', 'Full Scorecard')}
             </h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setShareOpen(true)}
+              onClick={() => {
+                setShareMode('summary');
+                setShareOpen(true);
+              }}
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 text-xs font-semibold text-amber-200 hover:bg-amber-500/25"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>
                 {match.status === 'completed'
-                  ? t('উইনার ফটোকার্ড', 'Winner Card')
-                  : t('শেয়ার কার্ড', 'Share Card')}
+                  ? t('উইনার কার্ড', 'Summary Card')
+                  : t('সামারি কার্ড', 'Summary Card')}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShareMode('scoresheet');
+                setShareOpen(true);
+              }}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-500/40 bg-teal-500/15 px-3 text-xs font-semibold text-teal-200 hover:bg-teal-500/25"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{t('স্কোর শিট PNG', 'Score Sheet PNG')}</span>
             </button>
             <button
               type="button"
@@ -207,8 +222,8 @@ export const MatchScorecardModal: React.FC<MatchScorecardModalProps> = ({
                     ) : null}
                   </div>
                   <div className="text-xs text-slate-400">
-                    {teamsById.get(motmDisplay.player.teamId || '')?.shortName || ''} ·{' '}
-                    {t('সেশন', 'Session')}: {motmDisplay.player.batch}
+                    {teamsById.get(motmDisplay.player.teamId || '')?.shortName || ''}
+                    {motmDisplay.player.batch ? ` · ${t('সেশন', 'Session')}: ${motmDisplay.player.batch}` : ''}
                   </div>
                 </div>
               </div>
@@ -387,6 +402,8 @@ export const MatchScorecardModal: React.FC<MatchScorecardModalProps> = ({
         teamA={teamA}
         teamB={teamB}
         players={players}
+        balls={balls}
+        initialReportType={shareMode}
       />
     </div>
   );

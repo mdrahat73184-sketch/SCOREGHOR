@@ -110,12 +110,12 @@
       "properties": {
         "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "batch": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "batch": { "type": "string", "maxLength": 32 },
         "jerseyNumber": { "type": "string", "maxLength": 16 },
         "playingRole": { "type": "string", "enum": ["Batsman", "Bowler", "All-Rounder", "Wicket-Keeper"] },
-        "battingStyle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "battingStyle": { "type": "string", "maxLength": 40 },
         "bowlingStyle": { "type": "string", "maxLength": 40 },
-        "category": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "category": { "type": "string", "maxLength": 32 },
         "basePrice": { "type": "integer" },
         "soldPrice": { "type": "integer" },
         "teamId": { "type": "string", "maxLength": 128 },
@@ -125,7 +125,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["seasonId", "name", "batch", "playingRole", "battingStyle", "category", "basePrice", "auctionStatus", "createdAt", "updatedAt"]
+      "required": ["seasonId", "name", "playingRole", "auctionStatus", "createdAt", "updatedAt"]
     },
     "Photo": {
       "title": "Photo",

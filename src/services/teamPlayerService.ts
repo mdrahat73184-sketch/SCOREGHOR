@@ -259,10 +259,10 @@ export async function savePlayer(input: {
   }
 
   const cleanName = input.name.trim().slice(0, 80);
-  const cleanBatch = input.batch.trim().slice(0, 32);
+  const cleanBatch = (input.batch || '').trim().slice(0, 32);
   const cleanJersey = (input.jerseyNumber || '').trim().slice(0, 16);
-  if (!cleanName || !cleanBatch) {
-    throw new Error('খেলোয়াড়ের নাম এবং সেশন দিন।');
+  if (!cleanName || !input.playingRole) {
+    throw new Error('খেলোয়াড়ের নাম এবং প্লেয়িং রোল দিন।');
   }
 
   let photoId = input.existingPhotoId || '';
@@ -321,7 +321,7 @@ export async function savePlayer(input: {
       action: exists ? 'UPDATE_PLAYER' : 'CREATE_PLAYER',
       entityType: 'player',
       entityId: cleanId,
-      summary: `খেলোয়াড় "${baseData.name}" (${baseData.batch} · ${baseData.category}) সংরক্ষণ করা হয়েছে`,
+      summary: `খেলোয়াড় "${baseData.name}" (${baseData.playingRole}${baseData.batch ? ` · ${baseData.batch}` : ''}) সংরক্ষণ করা হয়েছে`,
     });
 
     return cleanId;
@@ -355,10 +355,10 @@ export async function directCreateAndSignPlayerToTeam(input: {
 }): Promise<string> {
   const cleanId = `player_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const cleanName = input.name.trim().slice(0, 80);
-  const cleanBatch = input.batch.trim().slice(0, 32);
+  const cleanBatch = (input.batch || '').trim().slice(0, 32);
   const cleanJersey = (input.jerseyNumber || '').trim().slice(0, 16);
-  if (!cleanName || !cleanBatch) {
-    throw new Error('খেলোয়াড়ের নাম এবং সেশন দিন।');
+  if (!cleanName || !input.playingRole) {
+    throw new Error('খেলোয়াড়ের নাম এবং প্লেয়িং রোল দিন।');
   }
 
   const cleanSigningPrice = Math.max(0, Math.round(Number(input.signingPrice) || 0));
@@ -515,12 +515,12 @@ export async function updateTeamPlayerSigningAndInfo(input: {
 
         tx.update(playerRef, {
           name: input.name.trim().slice(0, 80) || input.player.name,
-          batch: input.batch.trim().slice(0, 32) || input.player.batch,
+          batch: typeof input.batch === 'string' ? input.batch.trim().slice(0, 32) : (input.player.batch || ''),
           jerseyNumber: cleanJersey,
           playingRole: input.playingRole,
           battingStyle: input.battingStyle.trim().slice(0, 40) || 'Right-hand Bat',
           bowlingStyle: input.bowlingStyle?.trim().slice(0, 40) || 'None',
-          category: input.category.trim().slice(0, 32) || input.player.category,
+          category: input.category.trim().slice(0, 32) || input.player.category || 'General',
           soldPrice: nextPrice,
           updatedAt: serverTimestamp(),
         });
@@ -540,12 +540,12 @@ export async function updateTeamPlayerSigningAndInfo(input: {
       const batch = writeBatch(db);
       batch.update(doc(db, 'players', input.player.id), {
         name: input.name.trim().slice(0, 80) || input.player.name,
-        batch: input.batch.trim().slice(0, 32) || input.player.batch,
+        batch: typeof input.batch === 'string' ? input.batch.trim().slice(0, 32) : (input.player.batch || ''),
         jerseyNumber: cleanJersey,
         playingRole: input.playingRole,
         battingStyle: input.battingStyle.trim().slice(0, 40) || 'Right-hand Bat',
         bowlingStyle: input.bowlingStyle?.trim().slice(0, 40) || 'None',
-        category: input.category.trim().slice(0, 32) || input.player.category,
+        category: input.category.trim().slice(0, 32) || input.player.category || 'General',
         soldPrice: nextPrice,
         updatedAt: serverTimestamp(),
       });

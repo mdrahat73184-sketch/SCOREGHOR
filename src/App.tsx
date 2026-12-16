@@ -30,6 +30,7 @@ import { StaffPanel } from './components/StaffPanel';
 import { VisitorView } from './components/VisitorView';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import scoreghorLogo from './assets/images/scoreghor_logo_1797352743232.jpg';
 import { db, handleFirestoreError, OperationType } from './lib/firebase';
 import { fetchAllSeasonBalls, fetchSeasonArchives, fetchSeasonMatches } from './services/matchService';
 import { subscribePublicQuickMatches } from './services/quickMatchService';
@@ -342,7 +343,7 @@ const Shell: React.FC = () => {
             className="flex min-w-0 shrink-0 items-center gap-2 font-display text-base font-bold tracking-wide text-white whitespace-nowrap focus-visible:outline-2 focus-visible:outline-teal-400 sm:text-lg"
           >
             <img
-              src="/src/assets/images/scoreghor_logo_1797352743232.jpg"
+              src={scoreghorLogo}
               alt="ScoreGhor Logo"
               referrerPolicy="no-referrer"
               className="h-8 w-8 shrink-0 rounded-lg border border-amber-400/40 object-cover"
@@ -479,6 +480,31 @@ const Shell: React.FC = () => {
           />
         )}
       </main>
+
+      {/* Developer Signature Footer */}
+      <footer className="mx-auto w-full max-w-6xl px-4 pb-20 pt-6 md:px-6 md:pb-8">
+        <div className="h-px w-full bg-gradient-to-r from-transparent via-slate-800 to-transparent" />
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-center text-xs text-slate-500">
+          <span className="font-display tracking-widest text-slate-400">
+            SCORE<span className="text-amber-400/80">GHOR</span>
+          </span>
+          <span aria-hidden="true" className="text-slate-700">·</span>
+          <span>{t('ডিজাইন ও ডেভেলপমেন্ট', 'Crafted by')}</span>
+          <a
+            href="https://www.facebook.com/ri.rahat.2003"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t('ডেভেলপার RI-এর ফেসবুক প্রোফাইল', 'Developer RI Facebook profile')}
+            className="group relative inline-flex items-baseline gap-1 font-display text-sm font-bold tracking-[0.2em] text-slate-200 transition-colors hover:text-amber-300"
+          >
+            <span>RI</span>
+            <span
+              aria-hidden="true"
+              className="absolute -bottom-0.5 left-0 right-0 h-[1.5px] rounded-full bg-gradient-to-r from-amber-400 via-teal-400 to-amber-400 opacity-75 transition-all group-hover:opacity-100"
+            />
+          </a>
+        </div>
+      </footer>
 
       {/* Mobile Bottom Navigation */}
       {viewScreen === 'tournament' && (

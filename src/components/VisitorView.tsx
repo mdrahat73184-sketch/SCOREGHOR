@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import stadiumHeroImg from '../assets/images/crownpitch_stadium_hero_1797328184860.jpg';
+import scoreghorLogoImg from '../assets/images/scoreghor_logo_1797352743232.jpg';
 import {
   BallEventRecord,
   MatchRecord,
@@ -64,8 +66,8 @@ interface VisitorViewProps {
   onBackToHome?: () => void;
 }
 
-const STADIUM_HERO_IMG = '/src/assets/images/crownpitch_stadium_hero_1797328184860.jpg';
-const CREST_IMG = '/src/assets/images/scoreghor_logo_1797352743232.jpg';
+const STADIUM_HERO_IMG = stadiumHeroImg;
+const CREST_IMG = scoreghorLogoImg;
 
 export const VisitorView: React.FC<VisitorViewProps> = ({
   activeTab,
@@ -122,7 +124,9 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
   const [shareMatch, setShareMatch] = useState<MatchRecord | null>(null);
   const [selectedProfilePlayerId, setSelectedProfilePlayerId] = useState<string | null>(null);
   const [fixtureFilter, setFixtureFilter] = useState<'all' | 'group' | 'knockout' | 'completed'>('all');
-  const [statsView, setStatsView] = useState<'points' | 'orange' | 'purple' | 'mvp' | 'archive'>('points');
+  const [statsView, setStatsView] = useState<
+    'points' | 'breakdown' | 'orange' | 'purple' | 'mvp' | 'archive'
+  >('points');
   const [playerSearch, setPlayerSearch] = useState('');
   const [playerRoleFilter, setPlayerRoleFilter] = useState('all');
   const [playerCategoryFilter, setPlayerCategoryFilter] = useState('all');
@@ -282,6 +286,51 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
     () => [...playerStats].filter((p) => p.mvpPoints > 0).sort((a, b) => b.mvpPoints - a.mvpPoints),
     [playerStats]
   );
+
+  // Statistics Breakdown lists: Most Sixes, Highest Strike Rate, Most Economical Bowlers
+  const mostSixesList = useMemo(
+    () =>
+      [...playerStats]
+        .filter((p) => p.sixes > 0)
+        .sort((a, b) =>
+          b.sixes !== a.sixes
+            ? b.sixes - a.sixes
+            : b.runs !== a.runs
+              ? b.runs - a.runs
+              : b.strikeRate - a.strikeRate
+        ),
+    [playerStats]
+  );
+
+  const hasMinBallsBatters = useMemo(
+    () => playerStats.some((p) => p.ballsFaced >= 6),
+    [playerStats]
+  );
+  const highestStrikeRateList = useMemo(() => {
+    const pool = hasMinBallsBatters
+      ? playerStats.filter((p) => p.ballsFaced >= 6)
+      : playerStats.filter((p) => p.ballsFaced > 0);
+    return [...pool].sort((a, b) =>
+      b.strikeRate !== a.strikeRate ? b.strikeRate - a.strikeRate : b.runs - a.runs
+    );
+  }, [playerStats, hasMinBallsBatters]);
+
+  const hasMinOversBowlers = useMemo(
+    () => playerStats.some((p) => p.ballsBowled >= 6),
+    [playerStats]
+  );
+  const economicalBowlersList = useMemo(() => {
+    const pool = hasMinOversBowlers
+      ? playerStats.filter((p) => p.ballsBowled >= 6)
+      : playerStats.filter((p) => p.ballsBowled > 0);
+    return [...pool].sort((a, b) =>
+      a.economy !== b.economy
+        ? a.economy - b.economy
+        : b.wickets !== a.wickets
+          ? b.wickets - a.wickets
+          : b.dotBallsBowled - a.dotBallsBowled
+    );
+  }, [playerStats, hasMinOversBowlers]);
 
   const filteredMatches = useMemo(() => {
     return matches.filter((m) => {
@@ -811,8 +860,8 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
                             ) : null}
                           </div>
                           <div className="text-xs text-slate-400">
-                            {teamsById.get(liveMotm.player.teamId || '')?.name || ''} ·{' '}
-                            {t('সেশন', 'Session')}: {liveMotm.player.batch}
+                            {teamsById.get(liveMotm.player.teamId || '')?.name || ''}
+                            {liveMotm.player.batch ? ` · ${t('সেশন', 'Session')}: ${liveMotm.player.batch}` : ''}
                           </div>
                         </div>
                       </div>
@@ -1535,6 +1584,7 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
               {(
                 [
                   { id: 'points', label: t('পয়েন্ট টেবিল', 'Points Table') },
+                  { id: 'breakdown', label: t('পরিসংখ্যান ব্রেকডাউন', 'Stats Breakdown') },
                   { id: 'orange', label: t('অরেঞ্জ ক্যাপ', 'Orange Cap') },
                   { id: 'purple', label: t('পার্পল ক্যাপ', 'Purple Cap') },
                   { id: 'mvp', label: t('সেরা ও পুরস্কার', 'MVP & Awards') },
@@ -1609,6 +1659,170 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
             </div>
           )}
 
+          {statsView === 'breakdown' && (
+            <div className="grid gap-5 lg:grid-cols-3">
+              {/* 1. Most Sixes */}
+              <div className="rounded-xl border border-amber-500/30 bg-[#070F1E]/85 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                      {t('পাওয়ার হিটিং', 'Power Hitting')}
+                    </div>
+                    <h3 className="text-base font-bold text-white">
+                      {t('সর্বোচ্চ ছক্কা (Most Sixes)', 'Most Sixes')}
+                    </h3>
+                  </div>
+                  <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 font-mono-num text-xs font-bold text-amber-300">
+                    6s
+                  </span>
+                </div>
+                {mostSixesList.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-slate-500">
+                    {t('এখনো কোনো ছক্কা রেকর্ড হয়নি।', 'No sixes recorded yet.')}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {mostSixesList.slice(0, 10).map((p, idx) => (
+                      <button
+                        key={p.playerId}
+                        type="button"
+                        onClick={() => setSelectedProfilePlayerId(p.playerId)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-[#0D1B2E]/65 px-3 py-2 text-left transition-colors hover:border-amber-400/50"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="font-mono-num w-5 shrink-0 text-xs font-bold text-amber-300">
+                            #{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold text-white">{p.name}</div>
+                            <div className="truncate text-[10px] text-slate-400">
+                              {p.teamShortName} · {p.runs}R ({p.ballsFaced}B) · {p.fours}×4
+                            </div>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right font-mono-num">
+                          <div className="text-sm font-bold text-amber-300">{p.sixes}</div>
+                          <div className="text-[10px] text-slate-400">SR {p.strikeRate}</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Highest Batting Strike Rates */}
+              <div className="rounded-xl border border-teal-500/30 bg-[#070F1E]/85 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-teal-300">
+                      {hasMinBallsBatters
+                        ? t('ন্যূনতম ৬ বল খেলা', 'Min. 6 Balls Faced')
+                        : t('ব্যাটিং গতি', 'Scoring Tempo')}
+                    </div>
+                    <h3 className="text-base font-bold text-white">
+                      {t('সর্বোচ্চ স্ট্রাইক রেট', 'Highest Strike Rates')}
+                    </h3>
+                  </div>
+                  <span className="rounded-lg bg-teal-500/15 px-2.5 py-1 font-mono-num text-xs font-bold text-teal-300">
+                    SR
+                  </span>
+                </div>
+                {highestStrikeRateList.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-slate-500">
+                    {t('এখনো ব্যাটিং ডেটা পাওয়া যায়নি।', 'No batting strike rate data yet.')}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {highestStrikeRateList.slice(0, 10).map((p, idx) => (
+                      <button
+                        key={p.playerId}
+                        type="button"
+                        onClick={() => setSelectedProfilePlayerId(p.playerId)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-[#0D1B2E]/65 px-3 py-2 text-left transition-colors hover:border-teal-400/50"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="font-mono-num w-5 shrink-0 text-xs font-bold text-teal-300">
+                            #{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold text-white">{p.name}</div>
+                            <div className="truncate text-[10px] text-slate-400">
+                              {p.teamShortName} · {p.runs} ({p.ballsFaced}) · {p.fours}×4 / {p.sixes}×6
+                            </div>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right font-mono-num">
+                          <div className="text-sm font-bold text-teal-300">
+                            {p.strikeRate.toFixed(1)}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {p.inningsBatted} {t('ইনিংস', 'inn')}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Most Economical Bowlers */}
+              <div className="rounded-xl border border-cyan-500/30 bg-[#070F1E]/85 p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+                      {hasMinOversBowlers
+                        ? t('ন্যূনতম ১ ওভার বোলিং', 'Min. 1 Over Bowled')
+                        : t('নিয়ন্ত্রিত বোলিং', 'Tight Bowling')}
+                    </div>
+                    <h3 className="text-base font-bold text-white">
+                      {t('মিতব্যয়ী বোলার (Economy)', 'Economical Bowlers')}
+                    </h3>
+                  </div>
+                  <span className="rounded-lg bg-cyan-500/15 px-2.5 py-1 font-mono-num text-xs font-bold text-cyan-300">
+                    ECON
+                  </span>
+                </div>
+                {economicalBowlersList.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-slate-500">
+                    {t('এখনো বোলিং ডেটা পাওয়া যায়নি।', 'No bowling economy data yet.')}
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {economicalBowlersList.slice(0, 10).map((p, idx) => (
+                      <button
+                        key={p.playerId}
+                        type="button"
+                        onClick={() => setSelectedProfilePlayerId(p.playerId)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-[#0D1B2E]/65 px-3 py-2 text-left transition-colors hover:border-cyan-400/50"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="font-mono-num w-5 shrink-0 text-xs font-bold text-cyan-300">
+                            #{idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold text-white">{p.name}</div>
+                            <div className="truncate text-[10px] text-slate-400">
+                              {p.teamShortName} · {Math.floor(p.ballsBowled / 6)}.{p.ballsBowled % 6} Ov ·{' '}
+                              {p.wickets}W / {p.runsConceded}R
+                            </div>
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right font-mono-num">
+                          <div className="text-sm font-bold text-cyan-300">
+                            {p.economy.toFixed(2)}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {p.dotBallsBowled} {t('ডট', 'dots')}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {statsView === 'orange' && (
             <div className="overflow-x-auto rounded-xl border border-slate-800">
               <table className="w-full text-left text-sm">
@@ -1648,7 +1862,8 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
                             ) : null}
                           </div>
                           <div className="text-xs text-slate-400">
-                            {p.teamShortName} · {t('সেশন', 'Session')}: {p.batch}
+                            {p.teamShortName}
+                            {p.batch ? ` · ${t('সেশন', 'Session')}: ${p.batch}` : ''}
                           </div>
                         </td>
                         <td className="px-2.5 py-3 text-right font-mono-num">{p.inningsBatted}</td>
@@ -1703,7 +1918,8 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
                             ) : null}
                           </div>
                           <div className="text-xs text-slate-400">
-                            {p.teamShortName} · {t('সেশন', 'Session')}: {p.batch}
+                            {p.teamShortName}
+                            {p.batch ? ` · ${t('সেশন', 'Session')}: ${p.batch}` : ''}
                           </div>
                         </td>
                         <td className="px-2.5 py-3 text-right font-mono-num font-bold text-teal-300">
@@ -1957,8 +2173,8 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
                                       {tm.captainPlayerId === sp.id ? ' (C)' : ''}
                                     </div>
                                     <div className="truncate text-[11px] text-slate-400">
-                                      {t('সেশন:', 'Session:')} {sp.batch} · {sp.playingRole} ·{' '}
-                                      {sp.battingStyle}
+                                      {sp.batch ? `${t('সেশন:', 'Session:')} ${sp.batch} · ` : ''}
+                                      {sp.playingRole} · {sp.battingStyle}
                                       {sp.bowlingStyle && sp.bowlingStyle !== 'None'
                                         ? ` / ${sp.bowlingStyle}`
                                         : ''}
@@ -2045,7 +2261,8 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
                                   ) : null}
                                 </div>
                                 <div className="truncate text-[11px] text-slate-400">
-                                  {ps.teamShortName} · {t('সেশন:', 'Session:')} {ps.batch} ·{' '}
+                                  {ps.teamShortName}
+                                  {ps.batch ? ` · ${t('সেশন:', 'Session:')} ${ps.batch}` : ''} ·{' '}
                                   {ps.playingRole}
                                 </div>
                               </div>
@@ -2141,7 +2358,7 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
                             ) : null}
                           </div>
                           <div className="text-xs text-slate-400">
-                            {t('সেশন:', 'Session:')} {p.batch} · {p.playingRole} · {p.category}
+                            {p.batch ? `${t('সেশন:', 'Session:')} ${p.batch} · ` : ''}{p.playingRole} · {p.category}
                           </div>
                           <div className="text-[11px] text-slate-500">
                             {p.battingStyle}
@@ -2237,6 +2454,7 @@ export const VisitorView: React.FC<VisitorViewProps> = ({
           teamA={teamsById.get(shareMatch.teamAId)}
           teamB={teamsById.get(shareMatch.teamBId)}
           players={players}
+          balls={liveMatch?.id === shareMatch.id ? liveBalls : undefined}
         />
       )}
     </div>

@@ -773,7 +773,8 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                   <option value="">{t('নির্বাচন করুন', 'Select')}</option>
                   {teamPlayers.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.batch})
+                      {p.name}
+                      {p.batch ? ` (${p.batch})` : ` (${p.playingRole})`}
                     </option>
                   ))}
                 </select>
@@ -899,8 +900,12 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                                   )}
                                 </div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-                                  <span>{t('সেশন', 'Session')}: {p.batch}</span>
-                                  <span aria-hidden="true">·</span>
+                                  {p.batch && (
+                                    <>
+                                      <span>{t('সেশন', 'Session')}: {p.batch}</span>
+                                      <span aria-hidden="true">·</span>
+                                    </>
+                                  )}
                                   <span className="text-teal-300">{p.playingRole}</span>
                                   <span aria-hidden="true">·</span>
                                   <span>{p.battingStyle}</span>
@@ -989,10 +994,10 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                                 />
                                 <input
                                   type="text"
-                                  required
+                                  maxLength={32}
                                   value={emBatch}
                                   onChange={(e) => setEmBatch(e.target.value)}
-                                  placeholder={t('সেশন (Session)', 'Session')}
+                                  placeholder={t('সেশন (ঐচ্ছিক)', 'Session (Optional)')}
                                   className="min-h-[40px] rounded-lg border border-slate-700 bg-[#0D1B2E] px-2.5 text-xs text-slate-100"
                                 />
                                 <input
@@ -1100,8 +1105,8 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                 <form onSubmit={(e) => void handleCreateAndSignToTeam(e)} className="mt-4 space-y-3.5">
                   <div className="rounded-xl border border-teal-500/25 bg-teal-950/20 px-3.5 py-2.5 text-xs text-teal-200">
                     {t(
-                      `নিলাম ছাড়াই বা অফলাইন ড্রাফটের পর সরাসরি সব তথ্যসহ নতুন খেলোয়াড় তৈরি করে ${editingTeam.name} দলে যুক্ত করুন (অনলাইন ও অফলাইন উভয় মোডেই কাজ করবে)।`,
-                      `Create and sign a new player directly to ${editingTeam.name} with full profile info (works online & offline).`
+                      `সরাসরি নতুন খেলোয়াড় তৈরি করে ${editingTeam.name} দলে যুক্ত করুন। শুধুমাত্র নাম (*) ও Playing Role (*) বাধ্যতামূলক; বাকি সব তথ্য ঐচ্ছিক (পরে আপডেট করা যাবে)।`,
+                      `Create and sign a new player directly to ${editingTeam.name}. Only Name (*) & Playing Role (*) are mandatory; all other fields are optional.`
                     )}
                   </div>
 
@@ -1133,8 +1138,8 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
 
                   <div className="grid gap-3 sm:grid-cols-4">
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-slate-300">
-                        {t('খেলোয়াড়ের নাম', 'Player Name')}
+                      <label className="block text-xs font-medium text-slate-200">
+                        {t('খেলোয়াড়ের নাম', 'Player Name')} <span className="text-amber-400">*</span>
                       </label>
                       <input
                         type="text"
@@ -1147,10 +1152,11 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-300">Session</label>
+                      <label className="block text-xs font-medium text-slate-400">
+                        Session <span className="text-[10px]">({t('ঐচ্ছিক', 'Opt')})</span>
+                      </label>
                       <input
                         type="text"
-                        required
                         maxLength={32}
                         value={npBatch}
                         onChange={(e) => setNpBatch(e.target.value)}
@@ -1159,7 +1165,9 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-300">Jersey #</label>
+                      <label className="block text-xs font-medium text-slate-400">
+                        Jersey # <span className="text-[10px]">({t('ঐচ্ছিক', 'Opt')})</span>
+                      </label>
                       <input
                         type="text"
                         maxLength={16}
@@ -1173,8 +1181,11 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-slate-300">Playing Role</label>
+                      <label className="block text-xs font-medium text-slate-200">
+                        Playing Role <span className="text-amber-400">*</span>
+                      </label>
                       <select
+                        required
                         value={npRole}
                         onChange={(e) => setNpRole(e.target.value as PlayingRole)}
                         className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-700 bg-[#070F1E] px-3 text-sm text-slate-100"
@@ -1237,26 +1248,26 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-300">Base Price</label>
-                      <input
-                        type="number"
-                        min={0}
-                        required
-                        value={npBasePrice}
-                        onChange={(e) => setNpBasePrice(Number(e.target.value))}
-                        className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-700 bg-[#070F1E] px-3 font-mono-num text-sm text-slate-100"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-300">
-                        {t('সাইনিং মূল্য (অফলাইন ফ্রি ড্রাফট হলে 0 দিন)', 'Signing Price (0 = Free Draft)')}
+                      <label className="block text-xs font-medium text-slate-400">
+                        Base Price <span className="text-[10px]">({t('ঐচ্ছিক', 'Opt')})</span>
                       </label>
                       <input
                         type="number"
                         min={0}
-                        required
+                        value={npBasePrice}
+                        onChange={(e) => setNpBasePrice(Number(e.target.value) || 0)}
+                        className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-700 bg-[#070F1E] px-3 font-mono-num text-sm text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-400">
+                        {t('সাইনিং মূল্য (ঐচ্ছিক, 0 = ফ্রি)', 'Signing Price (Optional, 0 = Free)')}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
                         value={npSigningPrice}
-                        onChange={(e) => setNpSigningPrice(Number(e.target.value))}
+                        onChange={(e) => setNpSigningPrice(Number(e.target.value) || 0)}
                         className="mt-1 w-full min-h-[42px] rounded-xl border border-slate-700 bg-[#070F1E] px-3 font-mono-num text-sm text-amber-300"
                       />
                     </div>
@@ -1326,7 +1337,7 @@ export const TeamsManager: React.FC<TeamsManagerProps> = ({
                               <div className="min-w-0">
                                 <div className="truncate text-sm font-semibold text-white">{p.name}</div>
                                 <div className="text-xs text-slate-400">
-                                  {p.batch} · {p.playingRole} · {p.category}
+                                  {p.batch ? `${p.batch} · ` : ''}{p.playingRole} · {p.category}
                                 </div>
                               </div>
                             </div>
